@@ -29,8 +29,9 @@ pub struct LoadAverage {
 }
 
 pub fn collect() -> HostMetrics {
-    let mut sys = System::new_all();
-    sys.refresh_all();
+    let mut sys = System::new();
+    sys.refresh_cpu_usage();
+    sys.refresh_memory();
 
     let hostname = gethostname::gethostname()
         .to_string_lossy()
