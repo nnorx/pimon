@@ -20,16 +20,10 @@ async fn main() {
             interval,
             api_key,
         } => {
-            let url = if collector_url == "http://localhost:8080" {
-                cfg.collector_url.unwrap_or(collector_url)
-            } else {
-                collector_url
-            };
-            let interval = if interval == 10 {
-                cfg.interval.unwrap_or(interval)
-            } else {
-                interval
-            };
+            let url = collector_url
+                .or(cfg.collector_url)
+                .unwrap_or_else(|| "http://localhost:8080".to_string());
+            let interval = interval.or(cfg.interval).unwrap_or(10);
             if interval == 0 {
                 eprintln!("Error: interval must be at least 1 second");
                 std::process::exit(1);
@@ -38,21 +32,11 @@ async fn main() {
             agent::run(&url, interval, api_key.as_deref()).await;
         }
         Command::Collect { port, bind, max_hosts, api_key } => {
-            let port = if port == 8080 {
-                cfg.port.unwrap_or(port)
-            } else {
-                port
-            };
-            let bind = if bind == "127.0.0.1" {
-                cfg.bind.unwrap_or(bind)
-            } else {
-                bind
-            };
-            let max_hosts = if max_hosts == 16 {
-                cfg.max_hosts.unwrap_or(max_hosts)
-            } else {
-                max_hosts
-            };
+            let port = port.or(cfg.port).unwrap_or(8080);
+            let bind = bind
+                .or(cfg.bind)
+                .unwrap_or_else(|| "127.0.0.1".to_string());
+            let max_hosts = max_hosts.or(cfg.max_hosts).unwrap_or(16);
             let api_key = api_key.or(cfg.api_key);
             collector::run(port, &bind, max_hosts, api_key).await;
         }
@@ -61,11 +45,9 @@ async fn main() {
             host,
             api_key,
         } => {
-            let url = if collector_url == "http://localhost:8080" {
-                cfg.collector_url.unwrap_or(collector_url)
-            } else {
-                collector_url
-            };
+            let url = collector_url
+                .or(cfg.collector_url)
+                .unwrap_or_else(|| "http://localhost:8080".to_string());
             let api_key = api_key.or(cfg.api_key);
             display::show_status(&url, host.as_deref(), api_key.as_deref()).await;
         }
