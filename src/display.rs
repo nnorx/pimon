@@ -56,14 +56,16 @@ fn print_table(hosts: &[HostMetrics]) {
     for m in hosts {
         let disk = primary_disk(m);
         let age = now.saturating_sub(m.timestamp);
+        let mem = format!("{}/{}", format_bytes(m.memory_used), format_bytes(m.memory_total));
+        let dsk = disk
+            .map(|d| format!("{}/{}", format_bytes(d.0), format_bytes(d.1)))
+            .unwrap_or_else(|| "-".into());
         println!(
-            "{:<12} {:>4.0}% {:>5}/{:<5} {:>5}/{:<5} {:>5} {:>14} {:>10} {:>6}",
+            "{:<12} {:>4.0}% {:>11} {:>12} {:>5} {:>14} {:>10} {:>6}",
             m.hostname,
             m.cpu_usage,
-            format_bytes(m.memory_used),
-            format_bytes(m.memory_total),
-            disk.map(|d| format_bytes(d.0)).unwrap_or_else(|| "-".into()),
-            disk.map(|d| format_bytes(d.1)).unwrap_or_else(|| "-".into()),
+            mem,
+            dsk,
             m.cpu_temp
                 .map(|t| format!("{t:.0}\u{00B0}C"))
                 .unwrap_or_else(|| "-".into()),
