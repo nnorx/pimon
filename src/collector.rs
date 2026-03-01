@@ -30,7 +30,7 @@ fn build_router(state: AppState) -> Router {
         .with_state(state)
 }
 
-pub async fn run(port: u16, bind: &str, max_hosts: usize, api_key: Option<String>) {
+pub async fn run(port: u16, bind: &str, max_hosts: usize, api_key: Option<String>) -> anyhow::Result<()> {
     let state = AppState {
         store: Arc::new(Mutex::new(HashMap::new())),
         api_key,
@@ -46,8 +46,9 @@ pub async fn run(port: u16, bind: &str, max_hosts: usize, api_key: Option<String
     let addr = format!("{bind}:{port}");
     eprintln!("Collector listening on {addr}");
 
-    let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();
-    axum::serve(listener, app).await.unwrap();
+    let listener = tokio::net::TcpListener::bind(&addr).await?;
+    axum::serve(listener, app).await?;
+    Ok(())
 }
 
 async fn auth_middleware(

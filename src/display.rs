@@ -1,6 +1,6 @@
 use crate::metrics::HostMetrics;
 
-pub async fn show_status(collector_url: &str, host: Option<&str>, api_key: Option<&str>) {
+pub async fn show_status(collector_url: &str, host: Option<&str>, api_key: Option<&str>) -> anyhow::Result<()> {
     let url = match host {
         Some(h) => format!("{collector_url}/api/status/{h}"),
         None => format!("{collector_url}/api/status"),
@@ -11,41 +11,35 @@ pub async fn show_status(collector_url: &str, host: Option<&str>, api_key: Optio
     if let Some(key) = api_key {
         req = req.header("x-api-key", key);
     }
-    let resp = match req.send().await {
-        Ok(r) => r,
-        Err(e) => {
-            eprintln!("Failed to reach collector: {e}");
-            std::process::exit(1);
-        }
-    };
+    let resp = req.send().await?;
 
     if !resp.status().is_success() {
         if resp.status().as_u16() == 404 {
             if let Some(h) = host {
-                eprintln!("Host '{h}' not found");
+                anyhow::bail!("Host '{h}' not found");
             } else {
-                eprintln!("No hosts reporting");
+                anyhow::bail!("No hosts reporting");
             }
         } else {
-            eprintln!("Collector responded with {}", resp.status());
+            anyhow::bail!("Collector responded with {}", resp.status());
         }
-        std::process::exit(1);
     }
 
     match host {
         Some(_) => {
-            let m: HostMetrics = resp.json().await.unwrap();
+            let m: HostMetrics = resp.json().await?;
             print_detailed(&m);
         }
         None => {
-            let hosts: Vec<HostMetrics> = resp.json().await.unwrap();
+            let hosts: Vec<HostMetrics> = resp.json().await?;
             if hosts.is_empty() {
                 println!("No hosts reporting yet.");
-                return;
+                return Ok(());
             }
             print_table(&hosts);
         }
     }
+    Ok(())
 }
 
 fn print_table(hosts: &[HostMetrics]) {

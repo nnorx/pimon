@@ -5,6 +5,7 @@ edition = "2024"
 description = "Lightweight monitoring agent for Raspberry Pi fleets"
 
 [dependencies]
+anyhow = "1.0.102"
 axum = "0.8"
 clap = { version = "4", features = ["derive", "env"] }
 gethostname = "1"
