@@ -33,14 +33,19 @@ async fn main() {
             let api_key = api_key.or(cfg.api_key);
             agent::run(&url, interval, api_key.as_deref()).await;
         }
-        Command::Collect { port, api_key } => {
+        Command::Collect { port, bind, api_key } => {
             let port = if port == 8080 {
                 cfg.port.unwrap_or(port)
             } else {
                 port
             };
+            let bind = if bind == "127.0.0.1" {
+                cfg.bind.unwrap_or(bind)
+            } else {
+                bind
+            };
             let api_key = api_key.or(cfg.api_key);
-            collector::run(port, api_key).await;
+            collector::run(port, &bind, api_key).await;
         }
         Command::Status {
             collector_url,

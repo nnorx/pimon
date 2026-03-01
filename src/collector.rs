@@ -26,7 +26,7 @@ fn build_router(state: AppState) -> Router {
         .with_state(state)
 }
 
-pub async fn run(port: u16, api_key: Option<String>) {
+pub async fn run(port: u16, bind: &str, api_key: Option<String>) {
     let state = AppState {
         store: Arc::new(Mutex::new(HashMap::new())),
         api_key,
@@ -38,7 +38,7 @@ pub async fn run(port: u16, api_key: Option<String>) {
 
     let app = build_router(state);
 
-    let addr = format!("0.0.0.0:{port}");
+    let addr = format!("{bind}:{port}");
     eprintln!("Collector listening on {addr}");
 
     let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();

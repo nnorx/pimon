@@ -30,6 +30,10 @@ pub enum Command {
         #[arg(long, default_value_t = 8080)]
         port: u16,
 
+        /// Address to bind to (use 0.0.0.0 to listen on all interfaces)
+        #[arg(long, default_value = "127.0.0.1")]
+        bind: String,
+
         /// API key required for clients to authenticate (if unset, no auth)
         #[arg(long, env = "PIMON_API_KEY")]
         api_key: Option<String>,
