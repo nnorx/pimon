@@ -33,7 +33,7 @@ async fn main() {
             let api_key = api_key.or(cfg.api_key);
             agent::run(&url, interval, api_key.as_deref()).await;
         }
-        Command::Collect { port, bind, api_key } => {
+        Command::Collect { port, bind, max_hosts, api_key } => {
             let port = if port == 8080 {
                 cfg.port.unwrap_or(port)
             } else {
@@ -44,8 +44,13 @@ async fn main() {
             } else {
                 bind
             };
+            let max_hosts = if max_hosts == 16 {
+                cfg.max_hosts.unwrap_or(max_hosts)
+            } else {
+                max_hosts
+            };
             let api_key = api_key.or(cfg.api_key);
-            collector::run(port, &bind, api_key).await;
+            collector::run(port, &bind, max_hosts, api_key).await;
         }
         Command::Status {
             collector_url,

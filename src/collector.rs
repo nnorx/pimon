@@ -15,6 +15,7 @@ use crate::metrics::HostMetrics;
 pub struct AppState {
     pub store: Arc<Mutex<HashMap<String, HostMetrics>>>,
     pub api_key: Option<String>,
+    pub max_hosts: usize,
 }
 
 fn build_router(state: AppState) -> Router {
@@ -26,10 +27,11 @@ fn build_router(state: AppState) -> Router {
         .with_state(state)
 }
 
-pub async fn run(port: u16, bind: &str, api_key: Option<String>) {
+pub async fn run(port: u16, bind: &str, max_hosts: usize, api_key: Option<String>) {
     let state = AppState {
         store: Arc::new(Mutex::new(HashMap::new())),
         api_key,
+        max_hosts,
     };
 
     if state.api_key.is_some() {
@@ -70,7 +72,13 @@ async fn ingest_metrics(
     Json(metrics): Json<HostMetrics>,
 ) -> StatusCode {
     let hostname = metrics.hostname.clone();
-    state.store.lock().await.insert(hostname, metrics);
+    let mut store = state.store.lock().await;
+
+    if !store.contains_key(&hostname) && store.len() >= state.max_hosts {
+        return StatusCode::SERVICE_UNAVAILABLE;
+    }
+
+    store.insert(hostname, metrics);
     StatusCode::OK
 }
 
@@ -106,6 +114,7 @@ mod tests {
         AppState {
             store: Arc::new(Mutex::new(HashMap::new())),
             api_key: api_key.map(String::from),
+            max_hosts: 16,
         }
     }
 
@@ -281,6 +290,62 @@ mod tests {
             .unwrap();
 
         assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn rejects_new_host_when_store_full() {
+        let state = AppState {
+            store: Arc::new(Mutex::new(HashMap::new())),
+            api_key: None,
+            max_hosts: 2,
+        };
+
+        // Fill to capacity
+        for name in ["pi3b", "pi4"] {
+            let app = build_router(state.clone());
+            let resp = app
+                .oneshot(
+                    Request::post("/api/metrics")
+                        .header("content-type", "application/json")
+                        .body(axum::body::Body::from(
+                            serde_json::to_string(&sample_metrics(name)).unwrap(),
+                        ))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(resp.status(), StatusCode::OK);
+        }
+
+        // New host rejected
+        let app = build_router(state.clone());
+        let resp = app
+            .oneshot(
+                Request::post("/api/metrics")
+                    .header("content-type", "application/json")
+                    .body(axum::body::Body::from(
+                        serde_json::to_string(&sample_metrics("pi5")).unwrap(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+
+        // Existing host still accepted (update, not insert)
+        let app = build_router(state);
+        let resp = app
+            .oneshot(
+                Request::post("/api/metrics")
+                    .header("content-type", "application/json")
+                    .body(axum::body::Body::from(
+                        serde_json::to_string(&sample_metrics("pi3b")).unwrap(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
     }
 
     #[tokio::test]

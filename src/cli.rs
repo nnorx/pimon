@@ -34,6 +34,10 @@ pub enum Command {
         #[arg(long, default_value = "127.0.0.1")]
         bind: String,
 
+        /// Maximum number of unique hosts to track
+        #[arg(long, default_value_t = 16)]
+        max_hosts: usize,
+
         /// API key required for clients to authenticate (if unset, no auth)
         #[arg(long, env = "PIMON_API_KEY")]
         api_key: Option<String>,

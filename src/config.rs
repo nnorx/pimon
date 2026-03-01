@@ -6,6 +6,7 @@ pub struct Config {
     pub collector_url: Option<String>,
     pub port: Option<u16>,
     pub bind: Option<String>,
+    pub max_hosts: Option<usize>,
     pub interval: Option<u64>,
     pub api_key: Option<String>,
 }
