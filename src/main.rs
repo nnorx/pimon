@@ -30,6 +30,10 @@ async fn main() {
             } else {
                 interval
             };
+            if interval == 0 {
+                eprintln!("Error: interval must be at least 1 second");
+                std::process::exit(1);
+            }
             let api_key = api_key.or(cfg.api_key);
             agent::run(&url, interval, api_key.as_deref()).await;
         }
