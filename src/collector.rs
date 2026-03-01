@@ -67,10 +67,24 @@ async fn auth_middleware(
     Ok(next.run(req).await)
 }
 
+const MAX_HOSTNAME_LEN: usize = 64;
+
+fn is_valid_hostname(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= MAX_HOSTNAME_LEN
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
+}
+
 async fn ingest_metrics(
     State(state): State<AppState>,
     Json(metrics): Json<HostMetrics>,
 ) -> StatusCode {
+    if !is_valid_hostname(&metrics.hostname) {
+        return StatusCode::BAD_REQUEST;
+    }
+
     let hostname = metrics.hostname.clone();
     let mut store = state.store.lock().await;
 
@@ -290,6 +304,58 @@ mod tests {
             .unwrap();
 
         assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn rejects_empty_hostname() {
+        let app = build_router(test_state(None));
+        let resp = app
+            .oneshot(
+                Request::post("/api/metrics")
+                    .header("content-type", "application/json")
+                    .body(axum::body::Body::from(
+                        serde_json::to_string(&sample_metrics("")).unwrap(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn rejects_overlong_hostname() {
+        let long_name = "a".repeat(MAX_HOSTNAME_LEN + 1);
+        let app = build_router(test_state(None));
+        let resp = app
+            .oneshot(
+                Request::post("/api/metrics")
+                    .header("content-type", "application/json")
+                    .body(axum::body::Body::from(
+                        serde_json::to_string(&sample_metrics(&long_name)).unwrap(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn rejects_hostname_with_invalid_chars() {
+        let app = build_router(test_state(None));
+        let resp = app
+            .oneshot(
+                Request::post("/api/metrics")
+                    .header("content-type", "application/json")
+                    .body(axum::body::Body::from(
+                        serde_json::to_string(&sample_metrics("pi5; rm -rf /")).unwrap(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
     }
 
     #[tokio::test]
