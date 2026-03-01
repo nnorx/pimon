@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use axum::extract::{Path, Request, State};
+use axum::extract::{DefaultBodyLimit, Path, Request, State};
 use axum::http::StatusCode;
 use axum::middleware::{self, Next};
 use axum::response::Response;
@@ -18,11 +18,14 @@ pub struct AppState {
     pub max_hosts: usize,
 }
 
+const MAX_BODY_SIZE: usize = 16 * 1024; // 16KB
+
 fn build_router(state: AppState) -> Router {
     Router::new()
         .route("/api/metrics", post(ingest_metrics))
         .route("/api/status", get(get_all_status))
         .route("/api/status/{host}", get(get_host_status))
+        .layer(DefaultBodyLimit::max(MAX_BODY_SIZE))
         .layer(middleware::from_fn_with_state(state.clone(), auth_middleware))
         .with_state(state)
 }
@@ -304,6 +307,22 @@ mod tests {
             .unwrap();
 
         assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn rejects_oversized_body() {
+        let app = build_router(test_state(None));
+        let huge_body = "x".repeat(MAX_BODY_SIZE + 1);
+        let resp = app
+            .oneshot(
+                Request::post("/api/metrics")
+                    .header("content-type", "application/json")
+                    .body(axum::body::Body::from(huge_body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
     }
 
     #[tokio::test]
