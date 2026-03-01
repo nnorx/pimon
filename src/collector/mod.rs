@@ -16,6 +16,7 @@ pub struct AppState {
     pub store: Arc<Mutex<HashMap<String, HostMetrics>>>,
     pub api_key: Option<String>,
     pub max_hosts: usize,
+    pub stale_secs: u64,
 }
 
 const MAX_BODY_SIZE: usize = 16 * 1024; // 16KB
@@ -30,11 +31,12 @@ fn build_router(state: AppState) -> Router {
         .with_state(state)
 }
 
-pub async fn run(port: u16, bind: &str, max_hosts: usize, api_key: Option<String>) -> anyhow::Result<()> {
+pub async fn run(port: u16, bind: &str, max_hosts: usize, stale_secs: u64, api_key: Option<String>) -> anyhow::Result<()> {
     let state = AppState {
         store: Arc::new(Mutex::new(HashMap::new())),
         api_key,
         max_hosts,
+        stale_secs,
     };
 
     if state.api_key.is_some() {
@@ -100,10 +102,23 @@ async fn ingest_metrics(
     StatusCode::OK
 }
 
+fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
+
+fn evict_stale(store: &mut HashMap<String, HostMetrics>, stale_secs: u64) {
+    let cutoff = now_secs().saturating_sub(stale_secs);
+    store.retain(|_, m| m.timestamp >= cutoff);
+}
+
 async fn get_all_status(
     State(state): State<AppState>,
 ) -> Json<Vec<HostMetrics>> {
-    let map = state.store.lock().await;
+    let mut map = state.store.lock().await;
+    evict_stale(&mut map, state.stale_secs);
     let mut hosts: Vec<HostMetrics> = map.values().cloned().collect();
     hosts.sort_by(|a, b| a.hostname.cmp(&b.hostname));
     Json(hosts)
@@ -113,7 +128,8 @@ async fn get_host_status(
     State(state): State<AppState>,
     Path(host): Path<String>,
 ) -> Result<Json<HostMetrics>, StatusCode> {
-    let map = state.store.lock().await;
+    let mut map = state.store.lock().await;
+    evict_stale(&mut map, state.stale_secs);
     map.get(&host)
         .cloned()
         .map(Json)

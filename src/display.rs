@@ -43,15 +43,21 @@ pub async fn show_status(collector_url: &str, host: Option<&str>, api_key: Optio
 }
 
 fn print_table(hosts: &[HostMetrics]) {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+
     println!(
-        "{:<12} {:>5} {:>12} {:>12} {:>6} {:>14} {:>10}",
-        "HOST", "CPU", "MEM", "DISK", "TEMP", "LOAD", "UPTIME"
+        "{:<12} {:>5} {:>12} {:>12} {:>6} {:>14} {:>10} {:>6}",
+        "HOST", "CPU", "MEM", "DISK", "TEMP", "LOAD", "UPTIME", "SEEN"
     );
 
     for m in hosts {
         let disk = primary_disk(m);
+        let age = now.saturating_sub(m.timestamp);
         println!(
-            "{:<12} {:>4.0}% {:>5}/{:<5} {:>5}/{:<5} {:>5} {:>14} {:>10}",
+            "{:<12} {:>4.0}% {:>5}/{:<5} {:>5}/{:<5} {:>5} {:>14} {:>10} {:>6}",
             m.hostname,
             m.cpu_usage,
             format_bytes(m.memory_used),
@@ -66,12 +72,20 @@ fn print_table(hosts: &[HostMetrics]) {
                 m.load_avg.one, m.load_avg.five, m.load_avg.fifteen
             ),
             format_uptime(m.uptime),
+            format_age(age),
         );
     }
 }
 
 fn print_detailed(m: &HostMetrics) {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    let age = now.saturating_sub(m.timestamp);
+
     println!("Host:        {}", m.hostname);
+    println!("Last seen:   {} ago", format_age(age));
     println!("CPU:         {:.1}%", m.cpu_usage);
     println!(
         "Memory:      {} / {}  ({:.1}%)",
@@ -134,6 +148,16 @@ fn format_bytes(bytes: u64) -> String {
         format!("{:.0}K", bytes as f64 / KB as f64)
     } else {
         format!("{bytes}B")
+    }
+}
+
+fn format_age(secs: u64) -> String {
+    if secs < 60 {
+        format!("{secs}s")
+    } else if secs < 3600 {
+        format!("{}m", secs / 60)
+    } else {
+        format!("{}h", secs / 3600)
     }
 }
 

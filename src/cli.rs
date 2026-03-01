@@ -38,6 +38,10 @@ pub enum Command {
         #[arg(long)]
         max_hosts: Option<usize>,
 
+        /// Seconds without an update before a host is evicted
+        #[arg(long)]
+        stale_secs: Option<u64>,
+
         /// API key required for clients to authenticate (if unset, no auth)
         #[arg(long, env = "PIMON_API_KEY")]
         api_key: Option<String>,

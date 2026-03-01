@@ -8,6 +8,7 @@ pub struct Config {
     pub bind: Option<String>,
     pub max_hosts: Option<usize>,
     pub interval: Option<u64>,
+    pub stale_secs: Option<u64>,
     pub api_key: Option<String>,
 }
 

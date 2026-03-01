@@ -28,14 +28,15 @@ async fn main() -> anyhow::Result<()> {
             let api_key = api_key.or(cfg.api_key);
             agent::run(&url, interval, api_key.as_deref()).await;
         }
-        Command::Collect { port, bind, max_hosts, api_key } => {
+        Command::Collect { port, bind, max_hosts, stale_secs, api_key } => {
             let port = port.or(cfg.port).unwrap_or(8080);
             let bind = bind
                 .or(cfg.bind)
                 .unwrap_or_else(|| "127.0.0.1".to_string());
             let max_hosts = max_hosts.or(cfg.max_hosts).unwrap_or(16);
+            let stale_secs = stale_secs.or(cfg.stale_secs).unwrap_or(120);
             let api_key = api_key.or(cfg.api_key);
-            collector::run(port, &bind, max_hosts, api_key).await?;
+            collector::run(port, &bind, max_hosts, stale_secs, api_key).await?;
         }
         Command::Status {
             collector_url,
